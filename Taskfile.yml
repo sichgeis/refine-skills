@@ -1,0 +1,91 @@
+version: "3"
+
+vars:
+  SKILL_NAME: ticket-refinement
+  HOME_DIR:
+    sh: printf %s "$HOME"
+  BUILD_ROOT: dist
+  BUILD_DIR: "{{.BUILD_ROOT}}/{{.SKILL_NAME}}"
+  CODEX_SKILLS_DIR: "{{.HOME_DIR}}/.codex/skills"
+  CLAUDE_SKILLS_DIR: "{{.HOME_DIR}}/.claude/skills"
+  CLAUDE_COMMANDS_DIR: "{{.HOME_DIR}}/.claude/commands"
+  FORGE_SKILLS_DIR: "{{.HOME_DIR}}/.forge/skills"
+  AGENTS_COMMANDS_DIR: "{{.HOME_DIR}}/.agents/commands"
+
+tasks:
+  build:
+    desc: Build the agent-agnostic skill package
+    run: once
+    cmds:
+      - rm -rf "{{.BUILD_DIR}}"
+      - mkdir -p "{{.BUILD_DIR}}/commands"
+      - cp SKILL.md "{{.BUILD_DIR}}/"
+      - cp commands/refine.md commands/forge-refine.md "{{.BUILD_DIR}}/commands/"
+
+  install:
+    desc: Install the skill for Codex, Claude Code, and ForgeCode
+    cmds:
+      - task: build
+      - task: install:codex
+      - task: install:claude
+      - task: install:forge
+
+  install:codex:
+    desc: Install the skill for Codex
+    deps: [build]
+    cmds:
+      - mkdir -p "{{.CODEX_SKILLS_DIR}}"
+      - rm -rf "{{.CODEX_SKILLS_DIR}}/{{.SKILL_NAME}}"
+      - cp -R "{{.BUILD_DIR}}" "{{.CODEX_SKILLS_DIR}}/{{.SKILL_NAME}}"
+
+  install:claude:
+    desc: Install the skill and refine command for Claude Code
+    deps: [build]
+    cmds:
+      - mkdir -p "{{.CLAUDE_SKILLS_DIR}}"
+      - mkdir -p "{{.CLAUDE_COMMANDS_DIR}}"
+      - rm -rf "{{.CLAUDE_SKILLS_DIR}}/{{.SKILL_NAME}}"
+      - cp -R "{{.BUILD_DIR}}" "{{.CLAUDE_SKILLS_DIR}}/{{.SKILL_NAME}}"
+      - cp commands/refine.md "{{.CLAUDE_COMMANDS_DIR}}/refine.md"
+
+  install:forge:
+    desc: Install the skill and refine command for ForgeCode
+    deps: [build]
+    cmds:
+      - mkdir -p "{{.FORGE_SKILLS_DIR}}"
+      - mkdir -p "{{.AGENTS_COMMANDS_DIR}}"
+      - rm -rf "{{.FORGE_SKILLS_DIR}}/{{.SKILL_NAME}}"
+      - cp -R "{{.BUILD_DIR}}" "{{.FORGE_SKILLS_DIR}}/{{.SKILL_NAME}}"
+      - cp commands/forge-refine.md "{{.AGENTS_COMMANDS_DIR}}/refine.md"
+
+  verify:
+    desc: Verify the built skill package
+    deps: [build]
+    cmds:
+      - test -f "{{.BUILD_DIR}}/SKILL.md"
+      - test -f "{{.BUILD_DIR}}/commands/refine.md"
+      - test -f "{{.BUILD_DIR}}/commands/forge-refine.md"
+      - test ! -f "{{.BUILD_DIR}}/config.json"
+      - test ! -d "{{.BUILD_DIR}}/scripts"
+
+  verify:codex:
+    desc: Verify the Codex installation
+    cmds:
+      - test -f "{{.CODEX_SKILLS_DIR}}/{{.SKILL_NAME}}/SKILL.md"
+      - test -f "{{.CODEX_SKILLS_DIR}}/{{.SKILL_NAME}}/commands/refine.md"
+      - test -f "{{.CODEX_SKILLS_DIR}}/{{.SKILL_NAME}}/commands/forge-refine.md"
+      - test ! -f "{{.HOME_DIR}}/.codex/prompts/refine.md"
+
+  verify:claude:
+    desc: Verify the Claude Code installation
+    cmds:
+      - test -f "{{.CLAUDE_SKILLS_DIR}}/{{.SKILL_NAME}}/SKILL.md"
+      - test -f "{{.CLAUDE_SKILLS_DIR}}/{{.SKILL_NAME}}/commands/refine.md"
+      - test -f "{{.CLAUDE_COMMANDS_DIR}}/refine.md"
+
+  verify:forge:
+    desc: Verify the ForgeCode installation
+    cmds:
+      - test -f "{{.FORGE_SKILLS_DIR}}/{{.SKILL_NAME}}/SKILL.md"
+      - test -f "{{.FORGE_SKILLS_DIR}}/{{.SKILL_NAME}}/commands/forge-refine.md"
+      - test -f "{{.AGENTS_COMMANDS_DIR}}/refine.md"
